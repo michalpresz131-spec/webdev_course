@@ -2,6 +2,10 @@
 
 An interactive browser companion for the Web Development with HTML5, JavaScript and Python course.
 
+## Try it online
+
+Visit the [live course](https://michalpresz131-spec.github.io/webdev_course/). Updates pushed to `main` are published automatically with GitHub Pages.
+
 ## Run the browser course
 
 Open `index.html` in a browser. The app has no build step or external runtime dependencies. Lessons, quizzes, exercises, hints, and the capstone checklist are included; course progress is saved in the current browser.
