@@ -1,0 +1,17 @@
+# Webdev School
+
+An interactive browser companion for the Web Development with HTML5, JavaScript and Python course.
+
+## Run the browser course
+
+Open `index.html` in a browser. The app has no build step or external runtime dependencies. Lessons, quizzes, exercises, hints, and the capstone checklist are included; course progress is saved in the current browser.
+
+## Run the original terminal course
+
+The original command-line course remains available:
+
+```powershell
+python webdev_course.py
+```
+
+It creates a `webcourse_workspace` directory for exercise files and saves terminal-course progress there. Python 3.8 or newer is required. Node.js is optional for checking the JavaScript function exercise.
