@@ -18,9 +18,9 @@ Launch the desktop GUI (default):
 python webdev_course.py
 ```
 
-The GUI includes lesson navigation, an exercise file editor, automatic checks,
-workspace selection, progress saving, hints, preview launching, and a capstone
-self-assessment.
+The GUI includes lesson navigation, an exercise file editor, a **Submit Task**
+button, automatic checks, workspace selection, progress saving, hints, preview
+launching, and a capstone self-assessment.
 
 The original command-line course remains available:
 

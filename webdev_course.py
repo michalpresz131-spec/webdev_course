@@ -1311,7 +1311,7 @@ class CourseGUI:
         actions = ttk.Frame(right)
         actions.pack(fill='x', pady=(8, 0))
         ttk.Button(actions, text='Save', command=self.save_current).pack(side='left')
-        ttk.Button(actions, text='Check work', command=self.check_work).pack(side='left', padx=4)
+        ttk.Button(actions, text='Submit Task', command=self.submit_task).pack(side='left', padx=4)
         ttk.Button(actions, text='Hint', command=self.show_hint).pack(side='left')
         ttk.Button(actions, text='Preview', command=self.preview).pack(side='left', padx=4)
         ttk.Button(actions, text='Mark skipped', command=self.skip_task).pack(side='right')
@@ -1415,6 +1415,10 @@ class CourseGUI:
         for _name, (text, file_path) in getattr(self, 'editors', {}).items():
             file_path.write_text(text.get('1.0', 'end-1c'), encoding='utf-8')
 
+    def submit_task(self):
+        self.save_current()
+        self.check_work()
+
     def check_work(self):
         if self.current_module is None or self.current_task_index is None:
             return
@@ -1427,16 +1431,16 @@ class CourseGUI:
         if not problems:
             key = f'{mi}.{ti + 1}'
             self.prog.mark(key)
-            self.status.configure(text='PASSED! Nice work.')
+            self.status.configure(text='Task submitted and passed!')
             self.refresh_module_list()
             self.show_task(ti)
-            messagebox.showinfo('Check passed', 'PASSED! Nice work.')
+            messagebox.showinfo('Task submitted', 'Task submitted and passed!')
         else:
             message = '\n'.join(
                 f'- {problem.replace(chr(10), chr(10) + "  ")}'
                 for problem in problems)
-            self.status.configure(text='Not quite yet. Use the hint or review the checks.')
-            messagebox.showwarning('Not quite yet', message)
+            self.status.configure(text='Submission not accepted. Review the issues.')
+            messagebox.showwarning('Submission not accepted', message)
 
     def show_hint(self):
         if self.current_module is None or self.current_task_index is None:
