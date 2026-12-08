@@ -16,6 +16,7 @@ How it works
 Needs only Python 3.8+. Node.js is optional (used to test your JavaScript).
 Options:  --workspace PATH   choose where files go
           --reset            wipe saved progress
+          --terminal         use the original command-line interface
 """
 from __future__ import annotations
 
@@ -38,6 +39,12 @@ import webbrowser
 from html.parser import HTMLParser
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+
+try:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+except ImportError:
+    tk = None
 
 # --------------------------------------------------------------------------
 # Small helpers
@@ -1245,11 +1252,296 @@ def menu(prog: Progress, root: Path):
             print('Please choose a module number, c, p or q.')
 
 
+class CourseGUI:
+    def __init__(self, prog: Progress, root: Path):
+        self.prog = prog
+        self.root = root
+        self.current_module = None
+        self.current_task_index = None
+        self.editors = {}
+
+        self.window = tk.Tk()
+        self.window.title('Web Development Course')
+        self.window.geometry('1100x720')
+        self.window.minsize(800, 550)
+        self.window.protocol('WM_DELETE_WINDOW', self.close)
+
+        top = ttk.Frame(self.window, padding=8)
+        top.pack(fill='x')
+        ttk.Label(top, text='Web Development with HTML5, JavaScript and Python',
+                  font=('Segoe UI', 15, 'bold')).pack(side='left')
+        ttk.Button(top, text='Choose folder', command=self.choose_folder).pack(side='right', padx=4)
+        ttk.Button(top, text='Open folder', command=self.open_folder).pack(side='right', padx=4)
+        ttk.Button(top, text='Preview', command=self.preview).pack(side='right', padx=4)
+
+        paned = ttk.PanedWindow(self.window, orient='horizontal')
+        paned.pack(fill='both', expand=True, padx=8, pady=(0, 8))
+        left = ttk.Frame(paned, width=230)
+        paned.add(left, weight=0)
+        ttk.Label(left, text='Course', font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 6))
+        self.module_list = tk.Listbox(left, activestyle='dotbox', font=('Segoe UI', 10))
+        self.module_list.pack(fill='both', expand=True)
+        self.module_list.bind('<<ListboxSelect>>', self.select_module)
+
+        right = ttk.Frame(paned)
+        paned.add(right, weight=1)
+        self.lesson = tk.Text(right, height=10, wrap='word', font=('Segoe UI', 10),
+                              padx=10, pady=8)
+        self.lesson.pack(side='top', fill='x')
+
+        task_frame = ttk.LabelFrame(right, text='Tasks', padding=8)
+        task_frame.pack(fill='x', pady=(8, 0))
+        self.task_list = tk.Listbox(task_frame, height=5, activestyle='dotbox')
+        self.task_list.pack(fill='x')
+        self.task_list.bind('<<ListboxSelect>>', self.select_task)
+
+        self.task_title = ttk.Label(right, text='', font=('Segoe UI', 11, 'bold'))
+        self.task_title.pack(anchor='w', pady=(8, 2))
+        self.task_text = tk.Text(right, height=5, wrap='word', state='disabled',
+                                 font=('Segoe UI', 10), padx=8, pady=6)
+        self.task_text.pack(fill='x')
+        self.capstone_frame = ttk.Frame(right)
+        self.capstone_checks = []
+
+        editor_frame = ttk.LabelFrame(right, text='Exercise files', padding=6)
+        editor_frame.pack(fill='both', expand=True, pady=(8, 0))
+        self.file_tabs = ttk.Notebook(editor_frame)
+        self.file_tabs.pack(fill='both', expand=True)
+
+        actions = ttk.Frame(right)
+        actions.pack(fill='x', pady=(8, 0))
+        ttk.Button(actions, text='Save', command=self.save_current).pack(side='left')
+        ttk.Button(actions, text='Check work', command=self.check_work).pack(side='left', padx=4)
+        ttk.Button(actions, text='Hint', command=self.show_hint).pack(side='left')
+        ttk.Button(actions, text='Preview', command=self.preview).pack(side='left', padx=4)
+        ttk.Button(actions, text='Mark skipped', command=self.skip_task).pack(side='right')
+        self.status = ttk.Label(right, text='', foreground='#555')
+        self.status.pack(anchor='w', pady=(6, 0))
+
+        self.refresh_module_list()
+        if MODULES:
+            self.module_list.selection_set(0)
+            self.show_module(0)
+        self.window.mainloop()
+
+    def refresh_module_list(self):
+        self.module_list.delete(0, 'end')
+        for mi, mod in enumerate(MODULES):
+            done = sum(self.prog.is_done(f'{mi}.{ti}')
+                       for ti in range(1, len(mod['tasks']) + 1))
+            self.module_list.insert('end',
+                                    f'{mi}: {mod["title"]}  [{done}/{len(mod["tasks"])}]')
+        done = len(self.prog.data['capstone'])
+        self.module_list.insert(
+            'end', f'C: {CAPSTONE["title"]}  [{done}/{len(CAPSTONE["items"])}]')
+
+    def select_module(self, _event=None):
+        selection = self.module_list.curselection()
+        if not selection:
+            return
+        index = selection[0]
+        if index < len(MODULES):
+            self.show_module(index)
+        else:
+            self.show_capstone()
+
+    def show_module(self, mi):
+        self.save_current()
+        self.current_module = mi
+        self.capstone_frame.pack_forget()
+        mod = MODULES[mi]
+        self.lesson.configure(state='normal')
+        self.lesson.delete('1.0', 'end')
+        self.lesson.insert('1.0', mod['lesson'].strip())
+        self.lesson.configure(state='disabled')
+        self.task_list.delete(0, 'end')
+        for ti, task in enumerate(mod['tasks'], 1):
+            marker = ' [DONE]' if self.prog.is_done(f'{mi}.{ti}') else ''
+            self.task_list.insert('end', f'{ti}. {task["title"]}{marker}')
+        self.task_list.selection_set(0)
+        self.show_task(0)
+
+    def show_task(self, ti):
+        self.save_current()
+        mi = self.current_module
+        if mi is None:
+            return
+        task = MODULES[mi]['tasks'][ti]
+        self.current_task_index = ti
+        folder = self.root / f'module{mi}'
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, content in task['files'].items():
+            file_path = folder / name
+            if not file_path.exists():
+                file_path.write_text(content, encoding='utf-8')
+
+        key = f'{mi}.{ti + 1}'
+        marker = ' [DONE]' if self.prog.is_done(key) else ''
+        self.task_title.configure(text=f'Task {mi}.{ti + 1}: {task["title"]}{marker}')
+        self.task_text.configure(state='normal')
+        self.task_text.delete('1.0', 'end')
+        self.task_text.insert('1.0', task['text'])
+        self.task_text.configure(state='disabled')
+        self.load_editors(folder, task['files'].keys())
+        self.status.configure(text=f'Working folder: {folder}')
+
+    def select_task(self, _event=None):
+        selection = self.task_list.curselection()
+        if selection:
+            self.show_task(selection[0])
+
+    def load_editors(self, folder, names):
+        for tab in self.file_tabs.tabs():
+            self.file_tabs.forget(tab)
+        self.editors = {}
+        for name in names:
+            frame = ttk.Frame(self.file_tabs)
+            text = tk.Text(frame, wrap='none', undo=True, font=('Consolas', 11),
+                           padx=8, pady=8)
+            x_scroll = ttk.Scrollbar(frame, orient='horizontal', command=text.xview)
+            y_scroll = ttk.Scrollbar(frame, orient='vertical', command=text.yview)
+            text.configure(xscrollcommand=x_scroll.set, yscrollcommand=y_scroll.set)
+            text.grid(row=0, column=0, sticky='nsew')
+            y_scroll.grid(row=0, column=1, sticky='ns')
+            x_scroll.grid(row=1, column=0, sticky='ew')
+            frame.rowconfigure(0, weight=1)
+            frame.columnconfigure(0, weight=1)
+            file_path = folder / name
+            text.insert('1.0', file_path.read_text(encoding='utf-8'))
+            self.editors[name] = (text, file_path)
+            self.file_tabs.add(frame, text=name)
+
+    def save_current(self):
+        for _name, (text, file_path) in getattr(self, 'editors', {}).items():
+            file_path.write_text(text.get('1.0', 'end-1c'), encoding='utf-8')
+
+    def check_work(self):
+        if self.current_module is None or self.current_task_index is None:
+            return
+        mi = self.current_module
+        ti = self.current_task_index
+        task = MODULES[mi]['tasks'][ti]
+        folder = self.root / f'module{mi}'
+        self.save_current()
+        problems = run_check(task, folder)
+        if not problems:
+            key = f'{mi}.{ti + 1}'
+            self.prog.mark(key)
+            self.status.configure(text='PASSED! Nice work.')
+            self.refresh_module_list()
+            self.show_task(ti)
+            messagebox.showinfo('Check passed', 'PASSED! Nice work.')
+        else:
+            message = '\n'.join(
+                f'- {problem.replace(chr(10), chr(10) + "  ")}'
+                for problem in problems)
+            self.status.configure(text='Not quite yet. Use the hint or review the checks.')
+            messagebox.showwarning('Not quite yet', message)
+
+    def show_hint(self):
+        if self.current_module is None or self.current_task_index is None:
+            return
+        hint = MODULES[self.current_module]['tasks'][self.current_task_index]['hint']
+        messagebox.showinfo('Hint', textwrap.dedent(hint).strip())
+
+    def skip_task(self):
+        if self.current_module is None or self.current_task_index is None:
+            return
+        key = f'{self.current_module}.{self.current_task_index + 1}'
+        self.prog.skip(key)
+        self.status.configure(text='Task marked as skipped.')
+        self.refresh_module_list()
+
+    def preview(self):
+        start_preview(self.root)
+        if _server['httpd']:
+            self.status.configure(text=f"Preview: http://localhost:{_server['port']}/")
+
+    def choose_folder(self):
+        folder = filedialog.askdirectory(initialdir=str(self.root),
+                                         title='Choose the exercise workspace')
+        if folder:
+            self.save_current()
+            self.root = Path(folder).resolve()
+            self.root.mkdir(parents=True, exist_ok=True)
+            self.prog.path = self.root / '.progress.json'
+            saved_progress = Progress(self.prog.path)
+            self.prog.data = saved_progress.data
+            self.refresh_module_list()
+            self.status.configure(text=f'Working folder: {self.root}')
+            if self.current_module is not None:
+                self.show_module(self.current_module)
+
+    def open_folder(self):
+        self.save_current()
+        self.root.mkdir(parents=True, exist_ok=True)
+        if sys.platform.startswith('win'):
+            os.startfile(str(self.root))
+        elif sys.platform == 'darwin':
+            subprocess.Popen(['open', str(self.root)])
+        else:
+            subprocess.Popen(['xdg-open', str(self.root)])
+
+    def show_capstone(self):
+        self.save_current()
+        self.current_module = None
+        self.current_task_index = None
+        self.lesson.configure(state='normal')
+        self.lesson.delete('1.0', 'end')
+        self.lesson.insert('1.0', CAPSTONE['lesson'].strip())
+        self.lesson.configure(state='disabled')
+        self.task_list.delete(0, 'end')
+        for item in CAPSTONE['items']:
+            self.task_list.insert('end', item)
+        self.task_title.configure(text=CAPSTONE['title'])
+        self.task_text.configure(state='normal')
+        self.task_text.delete('1.0', 'end')
+        self.task_text.insert(
+            '1.0', 'Use the checkboxes below the task list to update your self-assessment.')
+        self.task_text.configure(state='disabled')
+        for tab in self.file_tabs.tabs():
+            self.file_tabs.forget(tab)
+        for child in self.capstone_frame.winfo_children():
+            child.destroy()
+        self.capstone_checks = []
+        self.capstone_frame.pack(fill='x', pady=(4, 0))
+        for index, item in enumerate(CAPSTONE['items']):
+            var = tk.BooleanVar(
+                value=index in self.prog.data['capstone'])
+            check = ttk.Checkbutton(
+                self.capstone_frame,
+                text=item,
+                variable=var,
+                command=lambda: self.save_capstone())
+            check.pack(anchor='w')
+            self.capstone_checks.append(var)
+        self.status.configure(
+            text=f"Capstone requirements met: {len(self.prog.data['capstone'])}/"
+                 f"{len(CAPSTONE['items'])}")
+
+    def save_capstone(self):
+        done = [index for index, var in enumerate(self.capstone_checks) if var.get()]
+        self.prog.data['capstone'] = done
+        self.prog.save()
+        self.status.configure(
+            text=f'Capstone requirements met: {len(done)}/{len(CAPSTONE["items"])}')
+        self.refresh_module_list()
+
+    def close(self):
+        self.save_current()
+        if _server['httpd']:
+            _server['httpd'].shutdown()
+            _server.update(httpd=None)
+        self.window.destroy()
+
+
 def main():
     ap = argparse.ArgumentParser(description='Interactive web development course.')
     ap.add_argument('--workspace', default='webcourse_workspace',
                     help='folder for your course files (default: ./webcourse_workspace)')
     ap.add_argument('--reset', action='store_true', help='erase saved progress')
+    ap.add_argument('--terminal', action='store_true',
+                    help='use the command-line interface instead of the GUI')
     args = ap.parse_args()
 
     root = Path(args.workspace).resolve()
@@ -1262,6 +1554,14 @@ def main():
 
     if sys.version_info < (3, 8):
         sys.exit('Python 3.8 or newer is required.')
+
+    if not args.terminal:
+        if tk is None:
+            print('Tkinter is not available. Falling back to the terminal interface.')
+            args.terminal = True
+        else:
+            CourseGUI(prog, root)
+            return
 
     print(f'Workspace folder: {root}')
     print('Edit the files there in your own code editor, then return here.')

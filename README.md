@@ -12,10 +12,20 @@ Open `index.html` in a browser. The app has no build step or external runtime de
 
 ## Run the original terminal course
 
-The original command-line course remains available:
+Launch the desktop GUI (default):
 
 ```powershell
 python webdev_course.py
+```
+
+The GUI includes lesson navigation, an exercise file editor, automatic checks,
+workspace selection, progress saving, hints, preview launching, and a capstone
+self-assessment.
+
+The original command-line course remains available:
+
+```powershell
+python webdev_course.py --terminal
 ```
 
 It creates a `webcourse_workspace` directory for exercise files and saves terminal-course progress there. Python 3.8 or newer is required. Node.js is optional for checking the JavaScript function exercise.
