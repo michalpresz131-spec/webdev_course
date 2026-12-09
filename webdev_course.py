@@ -1172,8 +1172,9 @@ def do_task(mi, ti, mod, task, folder: Path, prog: Progress, root: Path):
     print(task['text'])
     print(f'\nFiles are in: {folder}')
     while True:
-        cmd = ask('\n[Enter] check my work   [h] hint   [p] preview   [s] skip   [b] back > ').lower()
-        if cmd == '':
+        cmd = ask('\n[Enter] check my work   [t] submit to tests   [h] hint   '
+                  '[p] preview   [s] skip   [b] back > ').lower()
+        if cmd in ('', 't'):
             problems = run_check(task, folder)
             if not problems:
                 prog.mark(key)
