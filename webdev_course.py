@@ -8,6 +8,7 @@ An interactive course you run in the terminal.
     Windows:     python webdev_course.py
 
 Use ``python3 webdev_course.py --terminal`` to skip the graphical interface.
+On macOS the terminal interface is used by default; add ``--gui`` to opt in.
 
 How it works
   * Pick a module, read the tutorial, then work through the tasks.
@@ -20,6 +21,7 @@ Needs only Python 3.8+. Node.js is optional (used to test your JavaScript).
 Options:  --workspace PATH   choose where files go
           --reset            wipe saved progress
           --terminal         use the original command-line interface
+          --gui              use the graphical interface
 """
 from __future__ import annotations
 
@@ -43,11 +45,7 @@ from html.parser import HTMLParser
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 
-try:
-    import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
-except ImportError:
-    tk = None
+tk = filedialog = messagebox = ttk = None
 
 # --------------------------------------------------------------------------
 # Small helpers
@@ -1099,6 +1097,20 @@ def say(text: str = ''):
     print(textwrap.dedent(text).strip('\n') if text else '')
 
 
+def load_tkinter():
+    global tk, filedialog, messagebox, ttk
+    try:
+        import tkinter as tk_module
+        from tkinter import filedialog as filedialog_module
+        from tkinter import messagebox as messagebox_module
+        from tkinter import ttk as ttk_module
+    except ImportError:
+        return False
+    tk, filedialog = tk_module, filedialog_module
+    messagebox, ttk = messagebox_module, ttk_module
+    return True
+
+
 class Progress:
     def __init__(self, path: Path):
         self.path = path
@@ -1548,8 +1560,11 @@ def main():
     ap.add_argument('--workspace', default='webcourse_workspace',
                     help='folder for your course files (default: ./webcourse_workspace)')
     ap.add_argument('--reset', action='store_true', help='erase saved progress')
-    ap.add_argument('--terminal', action='store_true',
-                    help='use the command-line interface instead of the GUI')
+    interface = ap.add_mutually_exclusive_group()
+    interface.add_argument('--terminal', action='store_true',
+                           help='use the command-line interface')
+    interface.add_argument('--gui', action='store_true',
+                           help='use the graphical interface')
     args = ap.parse_args()
 
     root = Path(args.workspace).resolve()
@@ -1563,17 +1578,16 @@ def main():
     if sys.version_info < (3, 8):
         sys.exit('Python 3.8 or newer is required.')
 
-    if not args.terminal:
-        if tk is None:
+    use_terminal = args.terminal or (sys.platform == 'darwin' and not args.gui)
+    if not use_terminal:
+        if not load_tkinter():
             print('Tkinter is not available. Falling back to the terminal interface.')
-            args.terminal = True
         else:
             try:
                 CourseGUI(prog, root)
             except tk.TclError as e:
                 print(f'Tkinter could not start ({e}). Falling back to the '
                       'terminal interface.')
-                args.terminal = True
             else:
                 return
 
