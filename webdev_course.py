@@ -4,7 +4,10 @@ Web Development with HTML5, JavaScript and Python
 =================================================
 An interactive course you run in the terminal.
 
-    python webdev_course.py
+    macOS/Linux: python3 webdev_course.py
+    Windows:     python webdev_course.py
+
+Use ``python3 webdev_course.py --terminal`` to skip the graphical interface.
 
 How it works
   * Pick a module, read the tutorial, then work through the tasks.
@@ -1565,8 +1568,14 @@ def main():
             print('Tkinter is not available. Falling back to the terminal interface.')
             args.terminal = True
         else:
-            CourseGUI(prog, root)
-            return
+            try:
+                CourseGUI(prog, root)
+            except tk.TclError as e:
+                print(f'Tkinter could not start ({e}). Falling back to the '
+                      'terminal interface.')
+                args.terminal = True
+            else:
+                return
 
     print(f'Workspace folder: {root}')
     print('Edit the files there in your own code editor, then return here.')
