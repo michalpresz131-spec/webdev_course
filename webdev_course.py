@@ -1327,11 +1327,11 @@ class CourseGUI:
         actions = ttk.Frame(right)
         actions.pack(fill='x', pady=(8, 0))
         ttk.Button(actions, text='Save', command=self.save_current).pack(side='left')
-        ttk.Button(actions, text='Submit Task', command=self.submit_task).pack(side='left', padx=4)
+        ttk.Button(actions, text='Check My Work', command=self.submit_task).pack(side='left', padx=4)
         ttk.Button(actions, text='Hint', command=self.show_hint).pack(side='left')
         ttk.Button(actions, text='Preview', command=self.preview).pack(side='left', padx=4)
         ttk.Button(actions, text='Mark skipped', command=self.skip_task).pack(side='right')
-        self.status = ttk.Label(right, text='', foreground='#555')
+        self.status = ttk.Label(right, text='', foreground='#555', wraplength=900)
         self.status.pack(anchor='w', pady=(6, 0))
 
         self.refresh_module_list()
@@ -1399,7 +1399,9 @@ class CourseGUI:
         self.task_text.insert('1.0', task['text'])
         self.task_text.configure(state='disabled')
         self.load_editors(folder, task['files'].keys())
-        self.status.configure(text=f'Working folder: {folder}')
+        self.status.configure(
+            text=f'Edit the files below, then click "Check My Work" to run the checks. '
+                 f'Working folder: {folder}')
 
     def select_task(self, _event=None):
         selection = self.task_list.curselection()
@@ -1447,7 +1449,7 @@ class CourseGUI:
         if not problems:
             key = f'{mi}.{ti + 1}'
             self.prog.mark(key)
-            self.status.configure(text='Task submitted and passed!')
+            self.status.configure(text='Checks passed! Your progress has been saved.')
             self.refresh_module_list()
             self.show_task(ti)
             messagebox.showinfo('Task submitted', 'Task submitted and passed!')
