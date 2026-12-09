@@ -9,6 +9,16 @@ An interactive course you run in the terminal.
 
 Use ``python3 webdev_course.py --terminal`` to skip the graphical interface.
 On macOS the terminal interface is used by default; add ``--gui`` to opt in.
+The GUI requires a Python installation with working Tk support. Check it with
+``python3 -m tkinter``; if that aborts on macOS, use a Python distribution with
+its own Tk support (for example, the installer from python.org).
+
+To build a double-clickable macOS app (run these commands on the Mac):
+  python3 -m pip install pyinstaller
+  python3 -m PyInstaller --clean --noconfirm --windowed \
+      --name "Web Development Course" webdev_course.py
+Then open ``dist/Web Development Course.app``. The packaged app starts the GUI;
+Python 3 must also be installed to run Python exercise checks.
 
 How it works
   * Pick a module, read the tutorial, then work through the tasks.
@@ -73,7 +83,22 @@ def compile_py(d: Path, name: str) -> str:
 
 
 def run_py(d: Path, name: str, timeout: int = 10, env=None):
-    return subprocess.run([sys.executable, name], cwd=d, capture_output=True,
+    executable = sys.executable
+    if sys.platform == 'darwin' and getattr(sys, 'frozen', False):
+        candidates = [
+            os.environ.get('WEBCOURSE_PYTHON'),
+            '/Library/Frameworks/Python.framework/Versions/Current/bin/python3',
+            '/opt/homebrew/bin/python3',
+            '/usr/local/bin/python3',
+            shutil.which('python3'),
+            '/usr/bin/python3',
+        ]
+        executable = next(
+            (path for path in candidates if path and Path(path).is_file()), None)
+        if executable is None:
+            raise Problem('Python 3 is required to run Python exercise checks. '
+                          'Install Python 3 or set WEBCOURSE_PYTHON to its path.')
+    return subprocess.run([executable, name], cwd=d, capture_output=True,
                           text=True, timeout=timeout, env=env)
 
 
@@ -1449,16 +1474,16 @@ class CourseGUI:
         if not problems:
             key = f'{mi}.{ti + 1}'
             self.prog.mark(key)
-            self.status.configure(text='Checks passed! Your progress has been saved.')
             self.refresh_module_list()
             self.show_task(ti)
-            messagebox.showinfo('Task submitted', 'Task submitted and passed!')
+            self.status.configure(text='Checks passed! Your progress has been saved.')
+            messagebox.showinfo('Checks passed', 'Your task passed and progress was saved.')
         else:
             message = '\n'.join(
                 f'- {problem.replace(chr(10), chr(10) + "  ")}'
                 for problem in problems)
-            self.status.configure(text='Submission not accepted. Review the issues.')
-            messagebox.showwarning('Submission not accepted', message)
+            self.status.configure(text='Checks did not pass. Fix the issues and try again.')
+            messagebox.showwarning('Checks did not pass', message)
 
     def show_hint(self):
         if self.current_module is None or self.current_task_index is None:
@@ -1559,17 +1584,21 @@ class CourseGUI:
 
 def main():
     ap = argparse.ArgumentParser(description='Interactive web development course.')
-    ap.add_argument('--workspace', default='webcourse_workspace',
-                    help='folder for your course files (default: ./webcourse_workspace)')
+    is_macos_app = sys.platform == 'darwin' and getattr(sys, 'frozen', False)
+    default_workspace = (Path.home() / 'webcourse_workspace'
+                         if is_macos_app else Path('webcourse_workspace'))
+    ap.add_argument(
+        '--workspace', default=str(default_workspace),
+        help=f'folder for your course files (default: {default_workspace})')
     ap.add_argument('--reset', action='store_true', help='erase saved progress')
     interface = ap.add_mutually_exclusive_group()
     interface.add_argument('--terminal', action='store_true',
                            help='use the command-line interface')
     interface.add_argument('--gui', action='store_true',
-                           help='use the graphical interface')
+                           help='use the graphical interface (requires Tk support)')
     args = ap.parse_args()
 
-    root = Path(args.workspace).resolve()
+    root = Path(args.workspace).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     pfile = root / '.progress.json'
     if args.reset and pfile.exists():
@@ -1580,7 +1609,8 @@ def main():
     if sys.version_info < (3, 8):
         sys.exit('Python 3.8 or newer is required.')
 
-    use_terminal = args.terminal or (sys.platform == 'darwin' and not args.gui)
+    use_terminal = args.terminal or (
+        sys.platform == 'darwin' and not args.gui and not is_macos_app)
     if not use_terminal:
         if not load_tkinter():
             print('Tkinter is not available. Falling back to the terminal interface.')
