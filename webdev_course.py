@@ -1315,6 +1315,12 @@ class CourseGUI:
         ttk.Button(top, text='Open folder', command=self.open_folder).pack(side='right', padx=4)
         ttk.Button(top, text='Preview', command=self.preview).pack(side='right', padx=4)
 
+        submit_bar = ttk.Frame(self.window, padding=(8, 0, 8, 8))
+        submit_bar.pack(fill='x')
+        ttk.Button(submit_bar, text='Submit Task', command=self.submit_task).pack(side='left')
+        ttk.Label(submit_bar, text='Save your edits and run the task checks.').pack(
+            side='left', padx=8)
+
         paned = ttk.PanedWindow(self.window, orient='horizontal')
         paned.pack(fill='both', expand=True, padx=8, pady=(0, 8))
         left = ttk.Frame(paned, width=230)
@@ -1352,7 +1358,6 @@ class CourseGUI:
         actions = ttk.Frame(right)
         actions.pack(fill='x', pady=(8, 0))
         ttk.Button(actions, text='Save', command=self.save_current).pack(side='left')
-        ttk.Button(actions, text='Check My Work', command=self.submit_task).pack(side='left', padx=4)
         ttk.Button(actions, text='Hint', command=self.show_hint).pack(side='left')
         ttk.Button(actions, text='Preview', command=self.preview).pack(side='left', padx=4)
         ttk.Button(actions, text='Mark skipped', command=self.skip_task).pack(side='right')
