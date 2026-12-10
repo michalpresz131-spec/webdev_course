@@ -1330,38 +1330,41 @@ class CourseGUI:
         self.module_list.pack(fill='both', expand=True)
         self.module_list.bind('<<ListboxSelect>>', self.select_module)
 
-        right = ttk.Frame(paned)
+        right = ttk.PanedWindow(paned, orient='vertical')
         paned.add(right, weight=1)
-        self.lesson = tk.Text(right, height=10, wrap='word', font=('Segoe UI', 10),
+        task_pane = ttk.Frame(right)
+        right.add(task_pane, weight=1)
+        self.lesson = tk.Text(task_pane, height=10, wrap='word', font=('Segoe UI', 10),
                               padx=10, pady=8)
         self.lesson.pack(side='top', fill='x')
 
-        task_frame = ttk.LabelFrame(right, text='Tasks', padding=8)
+        task_frame = ttk.LabelFrame(task_pane, text='Tasks', padding=8)
         task_frame.pack(fill='x', pady=(8, 0))
         self.task_list = tk.Listbox(task_frame, height=5, activestyle='dotbox')
         self.task_list.pack(fill='x')
         self.task_list.bind('<<ListboxSelect>>', self.select_task)
 
-        self.task_title = ttk.Label(right, text='', font=('Segoe UI', 11, 'bold'))
+        self.task_title = ttk.Label(task_pane, text='', font=('Segoe UI', 11, 'bold'))
         self.task_title.pack(anchor='w', pady=(8, 2))
-        self.task_text = tk.Text(right, height=5, wrap='word', state='disabled',
+        self.task_text = tk.Text(task_pane, height=5, wrap='word', state='disabled',
                                  font=('Segoe UI', 10), padx=8, pady=6)
         self.task_text.pack(fill='x')
-        self.capstone_frame = ttk.Frame(right)
+        self.capstone_frame = ttk.Frame(task_pane)
         self.capstone_checks = []
 
-        editor_frame = ttk.LabelFrame(right, text='Exercise files', padding=6)
-        editor_frame.pack(fill='both', expand=True, pady=(8, 0))
+        editor_frame = ttk.LabelFrame(
+            right, text='Exercise files (drag divider to resize)', padding=6)
+        right.add(editor_frame, weight=3)
         self.file_tabs = ttk.Notebook(editor_frame)
         self.file_tabs.pack(fill='both', expand=True)
 
-        actions = ttk.Frame(right)
+        actions = ttk.Frame(editor_frame)
         actions.pack(fill='x', pady=(8, 0))
         ttk.Button(actions, text='Save', command=self.save_current).pack(side='left')
         ttk.Button(actions, text='Hint', command=self.show_hint).pack(side='left')
         ttk.Button(actions, text='Preview', command=self.preview).pack(side='left', padx=4)
         ttk.Button(actions, text='Mark skipped', command=self.skip_task).pack(side='right')
-        self.status = ttk.Label(right, text='', foreground='#555', wraplength=900)
+        self.status = ttk.Label(editor_frame, text='', foreground='#555', wraplength=900)
         self.status.pack(anchor='w', pady=(6, 0))
 
         self.refresh_module_list()
@@ -1430,7 +1433,7 @@ class CourseGUI:
         self.task_text.configure(state='disabled')
         self.load_editors(folder, task['files'].keys())
         self.status.configure(
-            text=f'Edit the files below, then click "Check My Work" to run the checks. '
+            text=f'Edit the files below, then click "Submit Task" to run the checks. '
                  f'Working folder: {folder}')
 
     def select_task(self, _event=None):
