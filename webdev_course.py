@@ -55,7 +55,7 @@ from html.parser import HTMLParser
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 
-tk = filedialog = messagebox = ttk = None
+tk = filedialog = ttk = None
 
 # --------------------------------------------------------------------------
 # Small helpers
@@ -1123,16 +1123,15 @@ def say(text: str = ''):
 
 
 def load_tkinter():
-    global tk, filedialog, messagebox, ttk
+    global tk, filedialog, ttk
     try:
         import tkinter as tk_module
         from tkinter import filedialog as filedialog_module
-        from tkinter import messagebox as messagebox_module
         from tkinter import ttk as ttk_module
     except ImportError:
         return False
     tk, filedialog = tk_module, filedialog_module
-    messagebox, ttk = messagebox_module, ttk_module
+    ttk = ttk_module
     return True
 
 
@@ -1305,6 +1304,7 @@ class CourseGUI:
         self.window.title('Web Development Course')
         self.window.geometry('1100x720')
         self.window.minsize(800, 550)
+        self.window.resizable(True, True)
         self.window.protocol('WM_DELETE_WINDOW', self.close)
 
         top = ttk.Frame(self.window, padding=8)
@@ -1485,19 +1485,48 @@ class CourseGUI:
             self.refresh_module_list()
             self.show_task(ti)
             self.status.configure(text='Checks passed! Your progress has been saved.')
-            messagebox.showinfo('Checks passed', 'Your task passed and progress was saved.')
+            self.show_message('Checks passed', 'Your task passed and progress was saved.')
         else:
             message = '\n'.join(
                 f'- {problem.replace(chr(10), chr(10) + "  ")}'
                 for problem in problems)
             self.status.configure(text='Checks did not pass. Fix the issues and try again.')
-            messagebox.showwarning('Checks did not pass', message)
+            self.show_message('Checks did not pass', message)
 
     def show_hint(self):
         if self.current_module is None or self.current_task_index is None:
             return
         hint = MODULES[self.current_module]['tasks'][self.current_task_index]['hint']
-        messagebox.showinfo('Hint', textwrap.dedent(hint).strip())
+        self.show_message('Hint', textwrap.dedent(hint).strip())
+
+    def show_message(self, title, message):
+        dialog = tk.Toplevel(self.window)
+        dialog.title(title)
+        dialog.geometry('640x420')
+        dialog.minsize(400, 260)
+        dialog.resizable(True, True)
+        dialog.transient(self.window)
+
+        content = ttk.Frame(dialog, padding=12)
+        content.pack(fill='both', expand=True)
+        text = tk.Text(content, wrap='word', font=('Segoe UI', 10),
+                       padx=8, pady=8)
+        scrollbar = ttk.Scrollbar(content, orient='vertical', command=text.yview)
+        text.configure(yscrollcommand=scrollbar.set)
+        text.insert('1.0', message)
+        text.configure(state='disabled')
+        text.grid(row=0, column=0, sticky='nsew')
+        scrollbar.grid(row=0, column=1, sticky='ns')
+        content.rowconfigure(0, weight=1)
+        content.columnconfigure(0, weight=1)
+
+        buttons = ttk.Frame(dialog, padding=(12, 0, 12, 12))
+        buttons.pack(fill='x')
+        ttk.Button(buttons, text='Close', command=dialog.destroy).pack(side='right')
+        dialog.bind('<Escape>', lambda _event: dialog.destroy())
+        dialog.protocol('WM_DELETE_WINDOW', dialog.destroy)
+        dialog.grab_set()
+        dialog.wait_window()
 
     def skip_task(self):
         if self.current_module is None or self.current_task_index is None:
@@ -1513,7 +1542,7 @@ class CourseGUI:
             self.status.configure(text=f"Preview: http://localhost:{_server['port']}/")
 
     def choose_folder(self):
-        folder = filedialog.askdirectory(initialdir=str(self.root),
+        folder = filedialog.askdirectory(parent=self.window, initialdir=str(self.root),
                                          title='Choose the exercise workspace')
         if folder:
             self.save_current()

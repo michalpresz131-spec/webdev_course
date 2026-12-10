@@ -20,8 +20,9 @@ python webdev_course.py
 
 The GUI includes lesson navigation, an exercise file editor, a **Submit Task**
 button, automatic checks, workspace selection, progress saving, hints, preview
-launching, a resizable exercise editor, and a capstone self-assessment. Drag
-the divider above the editor to give your code more room.
+launching, resizable main and feedback windows, a resizable exercise editor,
+and a capstone self-assessment. Drag the divider above the editor to give your
+code more room.
 
 The original command-line course remains available:
 
