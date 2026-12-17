@@ -1161,6 +1161,17 @@ class Progress:
             self.data['skipped'].append(key)
         self.save()
 
+    def task_key(self, mi, ti):
+        return f'{mi}.{ti}'
+
+
+def ensure_task_files(folder: Path, task):
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, content in task['files'].items():
+        path = folder / name
+        if not path.exists():
+            path.write_text(content, encoding='utf-8')
+
 
 def choose_preview_page(folder: Path, task=None) -> str:
     if task:
@@ -1228,12 +1239,9 @@ def run_check(task, folder: Path):
     return problems
 
 
-def do_task(mi, ti, mod, task, folder: Path, prog: Progress, root: Path):
-    key = f'{mi}.{ti}'
-    for name, content in task['files'].items():
-        f = folder / name
-        if not f.exists():
-            f.write_text(content, encoding='utf-8')
+def do_task(mi, ti, task, folder: Path, prog: Progress):
+    key = prog.task_key(mi, ti)
+    ensure_task_files(folder, task)
     print('\n' + LINE)
     print(f"Task {mi}.{ti}: {task['title']}" + ('   [DONE]' if prog.is_done(key) else ''))
     print(LINE)
@@ -1264,14 +1272,13 @@ def do_task(mi, ti, mod, task, folder: Path, prog: Progress, root: Path):
 
 def do_module(mi, mod, prog: Progress, root: Path):
     folder = root / f'module{mi}'
-    folder.mkdir(parents=True, exist_ok=True)
     print('\n' + LINE)
     print(f"MODULE {mi}: {mod['title']}")
     print(LINE)
     print(mod['lesson'].strip('\n'))
     ask('\nPress Enter to start the tasks...')
     for ti, task in enumerate(mod['tasks'], 1):
-        do_task(mi, ti, mod, task, folder, prog, root)
+        do_task(mi, ti, task, folder, prog)
     print(f"\nEnd of module {mi}.")
 
 
@@ -1406,6 +1413,13 @@ class CourseGUI:
             self.show_module(0)
         self.window.mainloop()
 
+    def set_text(self, widget, text, editable=True):
+        widget.configure(state='normal')
+        widget.delete('1.0', 'end')
+        widget.insert('1.0', text)
+        if not editable:
+            widget.configure(state='disabled')
+
     def refresh_module_list(self):
         self.module_list.delete(0, 'end')
         for mi, mod in enumerate(MODULES):
@@ -1432,10 +1446,7 @@ class CourseGUI:
         self.current_module = mi
         self.capstone_frame.pack_forget()
         mod = MODULES[mi]
-        self.lesson.configure(state='normal')
-        self.lesson.delete('1.0', 'end')
-        self.lesson.insert('1.0', mod['lesson'].strip())
-        self.lesson.configure(state='disabled')
+        self.set_text(self.lesson, mod['lesson'].strip(), editable=False)
         self.task_list.delete(0, 'end')
         for ti, task in enumerate(mod['tasks'], 1):
             marker = ' [DONE]' if self.prog.is_done(f'{mi}.{ti}') else ''
@@ -1451,19 +1462,12 @@ class CourseGUI:
         task = MODULES[mi]['tasks'][ti]
         self.current_task_index = ti
         folder = self.root / f'module{mi}'
-        folder.mkdir(parents=True, exist_ok=True)
-        for name, content in task['files'].items():
-            file_path = folder / name
-            if not file_path.exists():
-                file_path.write_text(content, encoding='utf-8')
+        ensure_task_files(folder, task)
 
         key = f'{mi}.{ti + 1}'
         marker = ' [DONE]' if self.prog.is_done(key) else ''
         self.task_title.configure(text=f'Task {mi}.{ti + 1}: {task["title"]}{marker}')
-        self.task_text.configure(state='normal')
-        self.task_text.delete('1.0', 'end')
-        self.task_text.insert('1.0', task['text'])
-        self.task_text.configure(state='disabled')
+        self.set_text(self.task_text, task['text'], editable=False)
         self.load_editors(folder, task['files'].keys())
         self.status.configure(
             text=f'Edit the files below, then click "Submit Task" to run the checks. '
@@ -1612,19 +1616,15 @@ class CourseGUI:
         self.save_current()
         self.current_module = None
         self.current_task_index = None
-        self.lesson.configure(state='normal')
-        self.lesson.delete('1.0', 'end')
-        self.lesson.insert('1.0', CAPSTONE['lesson'].strip())
-        self.lesson.configure(state='disabled')
+        self.set_text(self.lesson, CAPSTONE['lesson'].strip(), editable=False)
         self.task_list.delete(0, 'end')
         for item in CAPSTONE['items']:
             self.task_list.insert('end', item)
         self.task_title.configure(text=CAPSTONE['title'])
-        self.task_text.configure(state='normal')
-        self.task_text.delete('1.0', 'end')
-        self.task_text.insert(
-            '1.0', 'Use the checkboxes below the task list to update your self-assessment.')
-        self.task_text.configure(state='disabled')
+        self.set_text(
+            self.task_text,
+            'Use the checkboxes below the task list to update your self-assessment.',
+            editable=False)
         for tab in self.file_tabs.tabs():
             self.file_tabs.forget(tab)
         for child in self.capstone_frame.winfo_children():
