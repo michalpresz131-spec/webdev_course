@@ -1107,7 +1107,7 @@ Marking rubric (100 points)
 # --------------------------------------------------------------------------
 
 LINE = '=' * 64
-_server = {'httpd': None}
+_server = {'httpd': None, 'root': None, 'page': None}
 
 
 def ask(prompt: str) -> str:
@@ -1162,9 +1162,38 @@ class Progress:
         self.save()
 
 
-def start_preview(root: Path):
+def choose_preview_page(folder: Path, task=None) -> str:
+    if task:
+        for name in task['files']:
+            if name.lower().endswith('.html'):
+                page = folder / name
+                if page.exists():
+                    return name
+
+    preferred = ('index.html', 'profile.html', 'form.html', 'projects.html',
+                 'todo.html', 'fetch.html')
+    for name in preferred:
+        if (folder / name).exists():
+            return name
+    return ''
+
+
+def start_preview(root: Path, page: str = ''):
+    root = root.resolve()
+    page = page.lstrip('/\\')
+    if _server['httpd'] and _server['root'] == root and _server['page'] == page:
+        url = f"http://localhost:{_server['port']}/{page}"
+        print(f"Preview already running: {url}")
+        webbrowser.open(url)
+        return
+
     if _server['httpd']:
-        print(f"Preview already running: http://localhost:{_server['port']}/")
+        _server['httpd'].shutdown()
+        _server['httpd'].server_close()
+        _server.update(httpd=None)
+
+    if not root.exists():
+        print(f'Preview folder not found: {root}')
         return
     handler = functools.partial(SimpleHTTPRequestHandler, directory=str(root))
     handler.log_message = lambda *a, **k: None  # silence request logs
@@ -1181,8 +1210,8 @@ def start_preview(root: Path):
         print('Could not find a free port for the preview server.')
         return
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    _server.update(httpd=httpd, port=port)
-    url = f'http://localhost:{port}/'
+    _server.update(httpd=httpd, port=port, root=root, page=page)
+    url = f'http://localhost:{port}/{page}'
     print(f'Preview server running: {url}  (serving {root})')
     webbrowser.open(url)
 
@@ -1225,7 +1254,7 @@ def do_task(mi, ti, mod, task, folder: Path, prog: Progress, root: Path):
         elif cmd == 'h':
             print('\nHint:\n' + textwrap.indent(task['hint'], '  '))
         elif cmd == 'p':
-            start_preview(root)
+            start_preview(folder, choose_preview_page(folder, task))
         elif cmd == 's':
             prog.skip(key)
             return False
@@ -1282,7 +1311,11 @@ def menu(prog: Progress, root: Path):
         if cmd == 'q':
             return
         if cmd == 'p':
-            start_preview(root)
+            index = root / 'module0' / 'index.html'
+            if index.exists():
+                start_preview(index.parent, 'index.html')
+            else:
+                start_preview(root)
         elif cmd == 'c':
             do_capstone(prog)
         elif cmd.isdigit() and int(cmd) < len(MODULES):
@@ -1537,9 +1570,18 @@ class CourseGUI:
         self.refresh_module_list()
 
     def preview(self):
-        start_preview(self.root)
+        if self.current_module is None:
+            start_preview(self.root)
+            return
+        folder = self.root / f'module{self.current_module}'
+        task = None
+        if self.current_task_index is not None:
+            task = MODULES[self.current_module]['tasks'][self.current_task_index]
+        page = choose_preview_page(folder, task)
+        start_preview(folder, page)
         if _server['httpd']:
-            self.status.configure(text=f"Preview: http://localhost:{_server['port']}/")
+            self.status.configure(
+                text=f"Preview: http://localhost:{_server['port']}/{page}")
 
     def choose_folder(self):
         folder = filedialog.askdirectory(parent=self.window, initialdir=str(self.root),
